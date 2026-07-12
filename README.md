@@ -6,6 +6,14 @@
 
 A testing toolkit that lets you write unit tests, property-based tests, and fuzz tests for FLUX bytecode policies. Ensures your conservation laws and agent guardrails behave correctly under all conditions.
 
+## Cross-Implementation
+
+This component exists in two languages:
+- **Python** (`pip install flux-policy-tester`) — [SuperInstance/flux-policy-tester](https://github.com/SuperInstance/flux-policy-tester)
+- **Rust** (`cargo add flux-policy-tester`) — [SuperInstance/flux-policy-tester-rs](https://github.com/SuperInstance/flux-policy-tester-rs)
+
+Both implement the same specification. Choose based on your runtime.
+
 ## Ecosystem
 
 ### FLUX Runtime
