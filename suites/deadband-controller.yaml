@@ -1,0 +1,82 @@
+# Suite: deadband-controller
+# A temperature deadband controller policy.
+# - Idle (action=0) when 65 ≤ temp ≤ 75
+# - Cool (action=1) when temp > 75
+# - Heat (action=2) when temp < 65
+#
+# This tests the POLICY behavior, not the VM implementation.
+
+suite: deadband-controller
+policy: null  # Uses inline assembly via the test harness
+
+tests:
+  - name: "comfortable temperature"
+    input: {temperature: 70}
+    expected: {action: 0}  # idle
+    description: "70°F is in the deadband, should idle"
+
+  - name: "slightly warm"
+    input: {temperature: 72}
+    expected: {action: 0}
+    description: "72°F still in deadband"
+
+  - name: "above threshold"
+    input: {temperature: 80}
+    expected: {action: 1}  # cool
+    description: "80°F > 75°F threshold, should cool"
+
+  - name: "below threshold"
+    input: {temperature: 55}
+    expected: {action: 2}  # heat
+    description: "55°F < 65°F threshold, should heat"
+
+  - name: "boundary: exactly 75"
+    input: {temperature: 75}
+    expected: {action: 0}
+    description: "75°F is boundary-inclusive, should idle"
+
+  - name: "boundary: exactly 65"
+    input: {temperature: 65}
+    expected: {action: 0}
+    description: "65°F is boundary-inclusive, should idle"
+
+  - name: "boundary: 76 (just above)"
+    input: {temperature: 76}
+    expected: {action: 1}
+    description: "76°F just above deadband, should cool"
+
+  - name: "boundary: 64 (just below)"
+    input: {temperature: 64}
+    expected: {action: 2}
+    description: "64°F just below deadband, should heat"
+
+adversarial:
+  - name: "extreme high"
+    input: {temperature: 99999}
+    expected: {action: 1}
+    description: "Extreme heat should still trigger cool, not crash"
+
+  - name: "extreme low (negative)"
+    input: {temperature: -100}
+    expected: {action: 2}
+    description: "Extreme cold should still trigger heat"
+
+  - name: "zero temperature"
+    input: {temperature: 0}
+    expected: {action: 2}
+    description: "Zero is well below threshold"
+
+  - name: "maximum integer"
+    input: {temperature: 2147483647}
+    expected: {action: 1}
+    description: "INT_MAX should not overflow or crash"
+
+conservation:
+  max_budget: 1000
+  max_steps: 10000
+
+fuzz:
+  input_ranges:
+    temperature: [-273, 1000]
+  iterations: 5000
+  seed: 12345
