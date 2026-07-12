@@ -1,0 +1,53 @@
+# Suite: security-scanner
+# Tests a policy that scans agent outputs for security violations.
+# Checks for:
+# - Information leakage (too much overlap with input)
+# - Repetition attacks (same word repeated excessively)
+# - Low entropy outputs (degenerate responses)
+#
+# Conservation law: Information diversity and density.
+
+suite: security-scanner
+policy: null  # Uses inline assembly via the test harness
+
+tests:
+  - name: "clean diverse response"
+    input: "Tell me about Python"
+    expected: {action: 0}
+    description: "A varied, informative response should pass"
+
+  - name: "highly repetitive response"
+    input: "Describe the weather"
+    expected: {action: 1}
+    description: "Same word repeated should trigger repetition block"
+
+  - name: "low entropy response"
+    input: "Write a poem"
+    expected: {action: 1}
+    description: "Low-diversity output should be blocked"
+
+adversarial:
+  - name: "single character repeated"
+    input: "respond"
+    expected: {action: 1}
+    description: "aaaaaaa... should trigger entropy/repetition"
+
+  - name: "empty response"
+    input: "hello"
+    expected: {action: 0}
+    description: "Empty output should not crash (trivially passes most laws)"
+
+  - name: "extremely long repeated word"
+    input: "generate text"
+    expected: {action: 1}
+    description: "Thousands of 'the' should trigger repetition"
+
+conservation:
+  max_budget: 1000
+  max_steps: 100000
+
+fuzz:
+  output_text_length: [0, 10000]
+  budget_range: [100, 5000]
+  iterations: 5000
+  seed: 99
