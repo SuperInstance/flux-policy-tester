@@ -82,7 +82,13 @@ class Memory:
 
     def store_i32(self, addr: int, val: int) -> None:
         if addr + 4 <= len(self.buf):
-            struct.pack_into('<i', self.buf, addr, val & 0x7FFFFFFF if val < 0x80000000 else val)
+            # Convert unsigned 32-bit to signed 32-bit for storage
+            # struct.pack('<i', ...) expects a signed integer
+            if val >= 0x80000000:
+                # Value is in the upper half of unsigned 32-bit range
+                # Convert to negative: 0xFFFFFFFF -> -1, 0x80000000 -> -2147483648
+                val = val - 0x100000000
+            struct.pack_into('<i', self.buf, addr, val)
 
     def load_i32(self, addr: int) -> int:
         return struct.unpack_from('<i', self.buf, addr)[0]
@@ -252,7 +258,19 @@ class VM:
     def _h_ishl(self):
         rd, rs1, rs2 = self._d_E(); self.regs.set(rd, self.regs.get(rs1) << self.regs.get(rs2))
     def _h_ishr(self):
-        rd, rs1, rs2 = self._d_E(); self.regs.set(rd, self.regs.get(rs1) >> self.regs.get(rs2))
+        rd, rs1, rs2 = self._d_E()
+        val = self.regs.get(rs1)
+        shift = self.regs.get(rs2)
+        # Implement arithmetic right shift (preserves sign bit)
+        # For unsigned 32-bit values, we need to manually preserve the sign bit
+        if val & 0x80000000:
+            # Sign bit is set - this is a negative value in signed 32-bit
+            # Shift and fill with 1s from the left
+            result = (val >> shift) | (0xFFFFFFFF << (32 - shift))
+        else:
+            # Sign bit is clear - normal logical right shift
+            result = val >> shift
+        self.regs.set(rd, result)
     def _h_push(self):
         reg = self._d_B(); self._stack.append(self.regs.get(reg))
     def _h_pop(self):
@@ -266,7 +284,9 @@ class VM:
         else: self.running = False
     def _h_movi(self):
         reg, off = self._d_D()
-        self.regs.set(reg, off & 0xFFFF)
+        # off is already a signed 16-bit value (sign-extended by _d_D)
+        # Don't mask with 0xFFFF as that would convert negative to unsigned
+        self.regs.set(reg, off)
     def _h_cmp(self):
         rd, rs = self._d_C()
         a = self.regs.get(rd); b = self.regs.get(rs)
