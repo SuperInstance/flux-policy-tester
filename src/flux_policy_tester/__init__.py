@@ -235,12 +235,20 @@ class VM:
         rd, rs1, rs2 = self._d_E()
         d = self.regs.get(rs2)
         if d == 0: raise VMDivisionByZero(f"pc={self.pc}")
-        self.regs.set(rd, self.regs.get(rs1) // d)
+        a = self.regs.get(rs1)
+        # C-style truncation toward zero (Python // floors)
+        q = abs(a) // abs(d)
+        if (a < 0) != (d < 0): q = -q
+        self.regs.set(rd, q)
     def _h_imod(self):
         rd, rs1, rs2 = self._d_E()
         d = self.regs.get(rs2)
         if d == 0: raise VMDivisionByZero(f"pc={self.pc}")
-        self.regs.set(rd, self.regs.get(rs1) % d)
+        a = self.regs.get(rs1)
+        # C-style: a % d has same sign as a (truncation, not flooring)
+        r = abs(a) % abs(d)
+        if a < 0: r = -r
+        self.regs.set(rd, r)
     def _h_ineg(self):
         rd, rs = self._d_C(); self.regs.set(rd, (-self.regs.get(rs)) & 0xFFFFFFFF)
     def _h_inc(self):
@@ -254,21 +262,25 @@ class VM:
     def _h_ixor(self):
         rd, rs1, rs2 = self._d_E(); self.regs.set(rd, self.regs.get(rs1) ^ self.regs.get(rs2))
     def _h_inot(self):
-        rd, rs = self._d_C(); self.regs.set(rd, (~self.regs.get(rs)) & 0xFFFFFFFF)
+        rd, rs = self._d_C()
+        val = ~self.regs.get(rs)
+        val = val & 0xFFFFFFFF
+        if val >= 0x80000000: val -= 0x100000000
+        self.regs.set(rd, val)
     def _h_ishl(self):
-        rd, rs1, rs2 = self._d_E(); self.regs.set(rd, self.regs.get(rs1) << self.regs.get(rs2))
+        rd, rs1, rs2 = self._d_E()
+        shift = self.regs.get(rs2) & 31  # modulo 32
+        self.regs.set(rd, self.regs.get(rs1) << shift)
     def _h_ishr(self):
         rd, rs1, rs2 = self._d_E()
         val = self.regs.get(rs1)
-        shift = self.regs.get(rs2)
-        # Implement arithmetic right shift (preserves sign bit)
-        # For unsigned 32-bit values, we need to manually preserve the sign bit
-        if val & 0x80000000:
-            # Sign bit is set - this is a negative value in signed 32-bit
-            # Shift and fill with 1s from the left
-            result = (val >> shift) | (0xFFFFFFFF << (32 - shift))
+        shift = self.regs.get(rs2) & 31  # modulo 32
+        # Arithmetic right shift: sign-extend for negative values
+        if val < 0:
+            result = (val >> shift) | (-1 << (32 - shift) if shift > 0 else 0)
+            result = result & 0xFFFFFFFF
+            if result >= 0x80000000: result -= 0x100000000
         else:
-            # Sign bit is clear - normal logical right shift
             result = val >> shift
         self.regs.set(rd, result)
     def _h_push(self):

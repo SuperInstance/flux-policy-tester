@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "flux-policy-tester"
-version = "0.1.1"
+version = "0.1.2"
 description = "Testing framework for FLUX bytecode agent policies"
 readme = "README.md"
 license = {text = "MIT"}
