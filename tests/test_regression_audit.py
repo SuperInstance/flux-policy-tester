@@ -59,6 +59,46 @@ class TestArithmeticRightShiftBug:
         assert vm.regs.get(2) == 4, \
             f"Expected 4, got {vm.regs.get(2)}"
 
+    def test_ishr_boundary_cases(self):
+        """Sign bit preserved for INT_MIN, shift 0, and positive values."""
+        # 0x80000000 = 1 << 31; arithmetic >> 1 = 0xC0000000
+        code = assemble("""
+            MOVI R0, 1
+            MOVI R1, 31
+            SHL R0, R0, R1
+            MOVI R1, 1
+            SHR R2, R0, R1
+            HALT
+        """)
+        vm = VM()
+        vm.run(code)
+        assert vm.regs.get(2) == 0xC0000000, f"INT_MIN >> 1: {vm.regs.get(2):#x}"
+
+        # Shift by 0 is a no-op, even for -1 (0xFFFFFFFF)
+        code = assemble("""
+            MOVI R0, -1
+            MOVI R1, 0
+            SHR R2, R0, R1
+            HALT
+        """)
+        vm = VM()
+        vm.run(code)
+        assert vm.regs.get(2) == 0xFFFFFFFF, f"-1 >> 0: {vm.regs.get(2):#x}"
+
+        # 0x7FFFFFFF >> 31 = 0 (no spurious sign extension)
+        code = assemble("""
+            MOVI R0, 1
+            MOVI R1, 31
+            SHL R0, R0, R1
+            DEC R0
+            MOVI R1, 31
+            SHR R2, R0, R1
+            HALT
+        """)
+        vm = VM()
+        vm.run(code)
+        assert vm.regs.get(2) == 0, f"INT_MAX >> 31: {vm.regs.get(2):#x}"
+
 
 class TestMOVINegativeValueBug:
     """Bug: MOVI instruction doesn't handle negative values correctly.

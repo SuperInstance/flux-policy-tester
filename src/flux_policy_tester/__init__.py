@@ -275,14 +275,11 @@ class VM:
         rd, rs1, rs2 = self._d_E()
         val = self.regs.get(rs1)
         shift = self.regs.get(rs2) & 31  # modulo 32
-        # Arithmetic right shift: sign-extend for negative values
-        if val < 0:
-            result = (val >> shift) | (-1 << (32 - shift) if shift > 0 else 0)
-            result = result & 0xFFFFFFFF
-            if result >= 0x80000000: result -= 0x100000000
-        else:
-            result = val >> shift
-        self.regs.set(rd, result)
+        # Registers hold unsigned 32-bit values, so interpret the sign bit
+        # explicitly and use Python's arithmetic right shift to preserve it
+        # (e.g. 0xFFFFFFFF >> 1 == 0xFFFFFFFF).
+        signed_val = val if val < 0x80000000 else val - 0x100000000
+        self.regs.set(rd, signed_val >> shift)
     def _h_push(self):
         reg = self._d_B(); self._stack.append(self.regs.get(reg))
     def _h_pop(self):
